@@ -7,6 +7,7 @@ import com.okanetransfer.service.dto.transfert.request.PaiementRequest;
 import com.okanetransfer.service.dto.transfert.request.UpdateTransfertRequest;
 import com.okanetransfer.service.dto.transfert.response.TransfertResponse;
 import com.okanetransfer.service.facade.transfert.ITransfertService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -51,7 +52,7 @@ public class TransfertController {
 
     @PostMapping("/avec-nouveau-client")
     public ResponseEntity<TransfertResponse> createAvecNouveauClient(
-            @RequestBody CreateTransfertAvecNouveauClientRequest request) {
+            @RequestBody @Valid CreateTransfertAvecNouveauClientRequest request) {
 
         return ResponseEntity.ok(
                 transfertService.creerTransfertAvecNouveauClient(request)

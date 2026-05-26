@@ -32,6 +32,7 @@ import com.okanetransfer.shared.enums.RoleUtilisateur;
 import com.okanetransfer.shared.enums.StatutTransfert;
 import com.okanetransfer.shared.exception.TransfertNotFoundException;
 import com.okanetransfer.shared.util.CodeGenerator;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +55,7 @@ public class TransfertServiceImpl implements ITransfertService {
     private final GrilleTarifaireRepository grilleTarifaireRepository;
     private final PieceIdentiteService pieceIdentiteService;
     private final CodeGenerator codeGenerator;
+    private final PasswordEncoder passwordEncoder;
 
     public TransfertServiceImpl(
             TransfertRepository transfertRepository,
@@ -65,7 +67,8 @@ public class TransfertServiceImpl implements ITransfertService {
             CorridorRepository corridorRepository,
             GrilleTarifaireRepository grilleTarifaireRepository,
             PieceIdentiteService pieceIdentiteService,
-            CodeGenerator codeGenerator) {
+            CodeGenerator codeGenerator,
+            PasswordEncoder passwordEncoder) {
 
         this.transfertRepository = transfertRepository;
         this.beneficiaireRepository = beneficiaireRepository;
@@ -77,6 +80,7 @@ public class TransfertServiceImpl implements ITransfertService {
         this.grilleTarifaireRepository = grilleTarifaireRepository;
         this.pieceIdentiteService = pieceIdentiteService;
         this.codeGenerator = codeGenerator;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // ── Lecture ───────────────────────────────────────────────────────────────
@@ -246,19 +250,23 @@ public class TransfertServiceImpl implements ITransfertService {
                 request.getNouveauClient();
 
         String telephoneClient = normaliserTelephone(nouveauClientRequest.getTelephone());
+        String emailClient = nouveauClientRequest.getEmail().trim();
         if (utilisateurRepository.findClientByTelephone(telephoneClient).isPresent()) {
             throw new IllegalArgumentException("Un client actif existe déjà avec ce téléphone.");
+        }
+        if (utilisateurRepository.existsByEmail(emailClient)) {
+            throw new IllegalArgumentException("Un client actif existe déjà avec cet email.");
         }
 
         Client client = new Client();
         client.setNom(nouveauClientRequest.getNom().trim());
         client.setPrenom(nouveauClientRequest.getPrenom().trim());
         client.setTelephone(telephoneClient);
+        client.setEmail(emailClient);
+        client.setMotDePasseHash(passwordEncoder.encode(nouveauClientRequest.getMotDePasse()));
         client.setPays(nouveauClientRequest.getPays().trim());
         client.setRole(RoleUtilisateur.ROLE_CLIENT);
         client.setActif(true);
-        client.setEmail(null);
-        client.setMotDePasseHash(null);
         client.setTwoFactorActive(false);
         client = utilisateurRepository.save(client);
 
@@ -300,10 +308,18 @@ public class TransfertServiceImpl implements ITransfertService {
         if (isBlank(request.getNouveauClient().getPrenom())) {
             throw new IllegalArgumentException("Le prénom du client est obligatoire.");
         }
+        if (isBlank(request.getNouveauClient().getEmail())) {
+            throw new IllegalArgumentException("L'email du client est obligatoire.");
+        }
+        if (isBlank(request.getNouveauClient().getMotDePasse())) {
+            throw new IllegalArgumentException("Le mot de passe du client est obligatoire.");
+        }
         if (isBlank(request.getNouveauClient().getPays())) {
             throw new IllegalArgumentException("Le pays du client est obligatoire.");
         }
         validerTelephone(request.getNouveauClient().getTelephone(), "Format téléphone client invalide.");
+        validerEmail(request.getNouveauClient().getEmail());
+        validerMotDePasse(request.getNouveauClient().getMotDePasse());
 
         if (request.getPieceIdentite() == null) {
             throw new IllegalArgumentException("La pièce d'identité est obligatoire.");
@@ -337,6 +353,19 @@ public class TransfertServiceImpl implements ITransfertService {
         String normalized = normaliserTelephone(telephone);
         if (!normalized.matches("^\\+?[0-9]{8,15}$")) {
             throw new IllegalArgumentException(message);
+        }
+    }
+
+    private void validerEmail(String email) {
+        String normalized = email == null ? "" : email.trim();
+        if (!normalized.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            throw new IllegalArgumentException("Format email invalide.");
+        }
+    }
+
+    private void validerMotDePasse(String motDePasse) {
+        if (motDePasse == null || !motDePasse.matches("^(?=.*[A-Z])(?=.*[0-9]).{8,}$")) {
+            throw new IllegalArgumentException("Le mot de passe doit contenir au moins 8 caractères, 1 majuscule et 1 chiffre.");
         }
     }
 
