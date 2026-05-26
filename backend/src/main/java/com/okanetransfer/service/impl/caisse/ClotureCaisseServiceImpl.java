@@ -26,8 +26,6 @@ import java.util.List;
 @Transactional
 public class ClotureCaisseServiceImpl implements ClotureCaisseService {
 
-    private static final Long DEFAULT_AGENT_ID = 2L;
-
     @Override
     public ClotureCaisseResponse findByAgentEmailAndDate(String email, LocalDate date) {
         ClotureCaisse cloture = repository.findByAgentEmailAndDate(email, date);
@@ -167,10 +165,12 @@ public class ClotureCaisseServiceImpl implements ClotureCaisseService {
             return utilisateurService.getAgentByEmail(agentEmail);
         }
 
-        return utilisateurRepository.findAgentById(DEFAULT_AGENT_ID)
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "Agent par défaut introuvable (id=" + DEFAULT_AGENT_ID + ")"
-                ));
+        return utilisateurRepository.findAllActiveAgentsOrderByIdAsc()
+            .stream()
+            .findFirst()
+            .orElseThrow(() -> new EntityNotFoundException(
+                "Aucun agent actif trouvé pour servir de fallback"
+            ));
     }
 
     private final ClotureCaisseRepository repository;
