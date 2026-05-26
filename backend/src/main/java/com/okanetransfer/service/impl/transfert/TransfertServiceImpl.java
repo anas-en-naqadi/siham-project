@@ -20,12 +20,18 @@ import com.okanetransfer.repository.user.PieceIdentiteRepository;
 import com.okanetransfer.repository.user.UtilisateurRepository;
 import com.okanetransfer.service.converter.transfert.TransfertConverter;
 import com.okanetransfer.service.dto.transfert.request.CreateTransfertRequest;
+import com.okanetransfer.service.dto.transfert.request.CreateTransfertAvecNouveauClientRequest;
 import com.okanetransfer.service.dto.transfert.request.PaiementRequest;
 import com.okanetransfer.service.dto.transfert.request.UpdateTransfertRequest;
 import com.okanetransfer.service.dto.transfert.response.TransfertResponse;
+import com.okanetransfer.service.dto.user.request.PieceIdentiteRequest;
+import com.okanetransfer.service.dto.user.response.PieceIdentiteResponse;
 import com.okanetransfer.service.facade.transfert.ITransfertService;
+import com.okanetransfer.service.facade.user.PieceIdentiteService;
+import com.okanetransfer.shared.enums.RoleUtilisateur;
 import com.okanetransfer.shared.enums.StatutTransfert;
 import com.okanetransfer.shared.exception.TransfertNotFoundException;
+import com.okanetransfer.shared.util.CodeGenerator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +39,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @Transactional
@@ -47,6 +52,8 @@ public class TransfertServiceImpl implements ITransfertService {
     private final AgenceRepository agenceRepository;
     private final CorridorRepository corridorRepository;
     private final GrilleTarifaireRepository grilleTarifaireRepository;
+    private final PieceIdentiteService pieceIdentiteService;
+    private final CodeGenerator codeGenerator;
 
     public TransfertServiceImpl(
             TransfertRepository transfertRepository,
@@ -56,7 +63,9 @@ public class TransfertServiceImpl implements ITransfertService {
             PieceIdentiteRepository pieceIdentiteRepository,
             AgenceRepository agenceRepository,
             CorridorRepository corridorRepository,
-            GrilleTarifaireRepository grilleTarifaireRepository) {
+            GrilleTarifaireRepository grilleTarifaireRepository,
+            PieceIdentiteService pieceIdentiteService,
+            CodeGenerator codeGenerator) {
 
         this.transfertRepository = transfertRepository;
         this.beneficiaireRepository = beneficiaireRepository;
@@ -66,6 +75,8 @@ public class TransfertServiceImpl implements ITransfertService {
         this.agenceRepository = agenceRepository;
         this.corridorRepository = corridorRepository;
         this.grilleTarifaireRepository = grilleTarifaireRepository;
+        this.pieceIdentiteService = pieceIdentiteService;
+        this.codeGenerator = codeGenerator;
     }
 
     // ── Lecture ───────────────────────────────────────────────────────────────
@@ -90,8 +101,9 @@ public class TransfertServiceImpl implements ITransfertService {
     @Override
     @Transactional(readOnly = true)
     public TransfertResponse getByCodeRetrait(String codeRetrait) {
+        String codeNormalise = codeGenerator.normaliseCodeRetrait(codeRetrait);
         Transfert transfert = transfertRepository
-                .findByCodeRetrait(codeRetrait)
+            .findByCodeRetraitNormalise(codeNormalise)
                 .orElseThrow(() -> new TransfertNotFoundException("Transfert introuvable"));
         return TransfertConverter.toResponse(transfert);
     }
@@ -145,7 +157,7 @@ public class TransfertServiceImpl implements ITransfertService {
                 : utilisateurRepository.findAgentById(request.getAgentId()).orElse(null);
 
         Agence agenceEnvoi = request.getAgenceEnvoiId() == null
-                ? null
+                ? (agent != null ? agent.getAgence() : null)
                 : agenceRepository.findById(request.getAgenceEnvoiId()).orElse(null);
 
         Corridor corridor = request.getCorridorId() == null
@@ -183,8 +195,12 @@ public class TransfertServiceImpl implements ITransfertService {
             frais = request.getMontant().multiply(BigDecimal.valueOf(0.05));
         }
 
+        BigDecimal commissionAgence = grilleTarifaire != null && grilleTarifaire.getPartAgence() != null
+            ? grilleTarifaire.getPartAgence()
+            : BigDecimal.ZERO;
+
         // Calcul montant reçu — converti en devise destination si corridor disponible
-        BigDecimal montantNetMAD = request.getMontant().subtract(frais);
+        BigDecimal montantNetMAD = request.getMontant().subtract(frais).subtract(commissionAgence);
         BigDecimal montantRecu;
 
         if (corridor != null
@@ -200,10 +216,7 @@ public class TransfertServiceImpl implements ITransfertService {
         }
 
         // Génération des identifiants
-        String codeRetrait = UUID.randomUUID()
-                .toString()
-                .substring(0, 8)
-                .toUpperCase();
+        String codeRetrait = codeGenerator.generateCodeRetrait();
         String numeroReference = "TRF-" + System.currentTimeMillis();
 
         // Construction du transfert
@@ -223,6 +236,117 @@ public class TransfertServiceImpl implements ITransfertService {
 
         transfert = transfertRepository.save(transfert);
         return TransfertConverter.toResponse(transfert);
+    }
+
+    @Override
+    public TransfertResponse creerTransfertAvecNouveauClient(CreateTransfertAvecNouveauClientRequest request) {
+        validerTransfertAvecNouveauClient(request);
+
+        CreateTransfertAvecNouveauClientRequest.NouveauClientRequest nouveauClientRequest =
+                request.getNouveauClient();
+
+        String telephoneClient = normaliserTelephone(nouveauClientRequest.getTelephone());
+        if (utilisateurRepository.findClientByTelephone(telephoneClient).isPresent()) {
+            throw new IllegalArgumentException("Un client actif existe déjà avec ce téléphone.");
+        }
+
+        Client client = new Client();
+        client.setNom(nouveauClientRequest.getNom().trim());
+        client.setPrenom(nouveauClientRequest.getPrenom().trim());
+        client.setTelephone(telephoneClient);
+        client.setPays(nouveauClientRequest.getPays().trim());
+        client.setRole(RoleUtilisateur.ROLE_CLIENT);
+        client.setActif(true);
+        client.setEmail(null);
+        client.setMotDePasseHash(null);
+        client.setTwoFactorActive(false);
+        client = utilisateurRepository.save(client);
+
+        PieceIdentiteRequest pieceRequest = request.getPieceIdentite();
+        pieceRequest.setNumero(pieceRequest.getNumero().trim());
+        pieceRequest.setType(pieceRequest.getType().trim());
+        pieceRequest.setPaysEmetteur(pieceRequest.getPaysEmetteur().trim());
+        PieceIdentiteResponse piece = pieceIdentiteService.ajouterPiece(client.getId(), pieceRequest);
+
+        CreateTransfertRequest transfertRequest = new CreateTransfertRequest();
+        transfertRequest.setClientId(client.getId());
+        transfertRequest.setPieceIdentiteId(piece.getId());
+        transfertRequest.setAgentId(request.getAgentId());
+        transfertRequest.setAgenceEnvoiId(request.getAgenceEnvoiId());
+        transfertRequest.setCorridorId(request.getCorridorId());
+        transfertRequest.setGrilleTarifaireId(request.getGrilleTarifaireId());
+        transfertRequest.setNomBeneficiaire(request.getNomBeneficiaire().trim());
+        transfertRequest.setPrenomBeneficiaire(request.getPrenomBeneficiaire().trim());
+        transfertRequest.setTelephoneBeneficiaire(normaliserTelephone(request.getTelephoneBeneficiaire()));
+        transfertRequest.setPaysBeneficiaire(request.getPaysBeneficiaire().trim());
+        transfertRequest.setMontant(request.getMontant());
+
+        return creerTransfert(transfertRequest);
+    }
+
+    private void validerTransfertAvecNouveauClient(CreateTransfertAvecNouveauClientRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("La demande de transfert est obligatoire.");
+        }
+        if (request.getMontant() == null || request.getMontant().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Montant invalide.");
+        }
+        if (request.getNouveauClient() == null) {
+            throw new IllegalArgumentException("Les informations du nouveau client sont obligatoires.");
+        }
+        if (isBlank(request.getNouveauClient().getNom())) {
+            throw new IllegalArgumentException("Le nom du client est obligatoire.");
+        }
+        if (isBlank(request.getNouveauClient().getPrenom())) {
+            throw new IllegalArgumentException("Le prénom du client est obligatoire.");
+        }
+        if (isBlank(request.getNouveauClient().getPays())) {
+            throw new IllegalArgumentException("Le pays du client est obligatoire.");
+        }
+        validerTelephone(request.getNouveauClient().getTelephone(), "Format téléphone client invalide.");
+
+        if (request.getPieceIdentite() == null) {
+            throw new IllegalArgumentException("La pièce d'identité est obligatoire.");
+        }
+        if (isBlank(request.getPieceIdentite().getNumero())) {
+            throw new IllegalArgumentException("Le numéro de pièce est obligatoire.");
+        }
+        if (isBlank(request.getPieceIdentite().getType())) {
+            throw new IllegalArgumentException("Le type de pièce est obligatoire.");
+        }
+        if (!request.getPieceIdentite().getType().trim().matches("^(CIN|PASSEPORT|CARTE_SEJOUR|PERMIS)$")) {
+            throw new IllegalArgumentException("Type de pièce invalide.");
+        }
+        if (isBlank(request.getPieceIdentite().getPaysEmetteur())) {
+            throw new IllegalArgumentException("Le pays émetteur est obligatoire.");
+        }
+
+        if (isBlank(request.getNomBeneficiaire())) {
+            throw new IllegalArgumentException("Le nom du bénéficiaire est obligatoire.");
+        }
+        if (isBlank(request.getPrenomBeneficiaire())) {
+            throw new IllegalArgumentException("Le prénom du bénéficiaire est obligatoire.");
+        }
+        if (isBlank(request.getPaysBeneficiaire())) {
+            throw new IllegalArgumentException("Le pays du bénéficiaire est obligatoire.");
+        }
+        validerTelephone(request.getTelephoneBeneficiaire(), "Format téléphone bénéficiaire invalide.");
+    }
+
+    private void validerTelephone(String telephone, String message) {
+        String normalized = normaliserTelephone(telephone);
+        if (!normalized.matches("^\\+?[0-9]{8,15}$")) {
+            throw new IllegalArgumentException(message);
+        }
+    }
+
+    private String normaliserTelephone(String telephone) {
+        if (telephone == null) return "";
+        return telephone.replaceAll("\\s+", "").trim();
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     @Override
