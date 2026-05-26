@@ -2,6 +2,7 @@ package com.okanetransfer.service.facade.transfert;
 
 
 import com.okanetransfer.service.dto.transfert.request.CreateTransfertRequest;
+import com.okanetransfer.service.dto.transfert.request.CreateTransfertAvecNouveauClientRequest;
 import com.okanetransfer.service.dto.transfert.request.PaiementRequest;
 import com.okanetransfer.service.dto.transfert.request.UpdateTransfertRequest;
 import com.okanetransfer.service.dto.transfert.response.TransfertResponse;
@@ -15,6 +16,8 @@ public interface ITransfertService {
     TransfertResponse getTransfertById(Long id);
 
     TransfertResponse creerTransfert(CreateTransfertRequest request);
+
+    TransfertResponse creerTransfertAvecNouveauClient(CreateTransfertAvecNouveauClientRequest request);
 
     TransfertResponse updateTransfert(Long id, UpdateTransfertRequest request);
 

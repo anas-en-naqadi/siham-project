@@ -2,6 +2,7 @@ package com.okanetransfer.controller.transfert;
 
 
 import com.okanetransfer.service.dto.transfert.request.CreateTransfertRequest;
+import com.okanetransfer.service.dto.transfert.request.CreateTransfertAvecNouveauClientRequest;
 import com.okanetransfer.service.dto.transfert.request.PaiementRequest;
 import com.okanetransfer.service.dto.transfert.request.UpdateTransfertRequest;
 import com.okanetransfer.service.dto.transfert.response.TransfertResponse;
@@ -45,6 +46,15 @@ public class TransfertController {
 
         return ResponseEntity.ok(
                 transfertService.creerTransfert(request)
+        );
+    }
+
+    @PostMapping("/avec-nouveau-client")
+    public ResponseEntity<TransfertResponse> createAvecNouveauClient(
+            @RequestBody CreateTransfertAvecNouveauClientRequest request) {
+
+        return ResponseEntity.ok(
+                transfertService.creerTransfertAvecNouveauClient(request)
         );
     }
 

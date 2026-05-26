@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   TransfertResponse,
   CreateTransfertRequest,
+  CreateTransfertAvecNouveauClientRequest,
   UpdateTransfertRequest,
   PaiementRequest,
 } from '../models/transfert';
@@ -32,6 +33,10 @@ export class TransfertService {
 
   create(request: CreateTransfertRequest): Observable<TransfertResponse> {
     return this.http.post<TransfertResponse>(this.baseTransferts, request);
+  }
+
+  createAvecNouveauClient(request: CreateTransfertAvecNouveauClientRequest): Observable<TransfertResponse> {
+    return this.http.post<TransfertResponse>(`${this.baseTransferts}/avec-nouveau-client`, request);
   }
 
   update(id: number, request: UpdateTransfertRequest): Observable<TransfertResponse> {
