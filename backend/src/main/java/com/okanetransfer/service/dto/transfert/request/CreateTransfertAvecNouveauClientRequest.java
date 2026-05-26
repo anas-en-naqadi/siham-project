@@ -1,23 +1,12 @@
 package com.okanetransfer.service.dto.transfert.request;
 
 import com.okanetransfer.service.dto.user.request.PieceIdentiteRequest;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
 public class CreateTransfertAvecNouveauClientRequest {
 
-    @Valid
-    @NotNull(message = "Les informations du nouveau client sont obligatoires.")
     private NouveauClientRequest nouveauClient;
-
-    @Valid
-    @NotNull(message = "La pièce d'identité est obligatoire.")
     private PieceIdentiteRequest pieceIdentite;
 
     private Long agentId;
@@ -65,30 +54,9 @@ public class CreateTransfertAvecNouveauClientRequest {
     public void setMontant(BigDecimal montant) { this.montant = montant; }
 
     public static class NouveauClientRequest {
-        @NotBlank(message = "Le nom du client est obligatoire.")
-        @Size(min = 2, max = 50, message = "Le nom doit contenir entre 2 et 50 caractères")
         private String nom;
-
-        @NotBlank(message = "Le prénom du client est obligatoire.")
-        @Size(min = 2, max = 50, message = "Le prénom doit contenir entre 2 et 50 caractères")
         private String prenom;
-
-        @NotBlank(message = "L'email du client est obligatoire.")
-        @Email(message = "Format email invalide")
-        private String email;
-
-        @NotBlank(message = "Le mot de passe du client est obligatoire.")
-        @Size(min = 8, message = "Le mot de passe doit contenir au moins 8 caractères")
-        @Pattern(
-            regexp = "^(?=.*[A-Z])(?=.*[0-9]).+$",
-            message = "Le mot de passe doit contenir au moins 1 majuscule et 1 chiffre"
-        )
-        private String motDePasse;
-
-        @NotBlank(message = "Le téléphone du client est obligatoire.")
         private String telephone;
-
-        @NotBlank(message = "Le pays du client est obligatoire.")
         private String pays;
 
         public String getNom() { return nom; }
@@ -96,12 +64,6 @@ public class CreateTransfertAvecNouveauClientRequest {
 
         public String getPrenom() { return prenom; }
         public void setPrenom(String prenom) { this.prenom = prenom; }
-
-        public String getEmail() { return email; }
-        public void setEmail(String email) { this.email = email; }
-
-        public String getMotDePasse() { return motDePasse; }
-        public void setMotDePasse(String motDePasse) { this.motDePasse = motDePasse; }
 
         public String getTelephone() { return telephone; }
         public void setTelephone(String telephone) { this.telephone = telephone; }

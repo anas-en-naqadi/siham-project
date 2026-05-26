@@ -2,8 +2,6 @@ export interface CreateTransfertAvecNouveauClientRequest {
   nouveauClient: {
     nom: string;
     prenom: string;
-    email: string;
-    motDePasse: string;
     telephone: string;
     pays: string;
   };

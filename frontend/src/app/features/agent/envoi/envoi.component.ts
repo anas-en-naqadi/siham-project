@@ -368,7 +368,7 @@ export class EnvoiComponent implements OnInit {
     this.piecesClient.set([]);
     this.pieceSelectionneeId.set(null);
     this.nouveauClient = {
-      nom: '', prenom: '', email: '', motDePasse: '', typePiece: 'CIN',
+      nom: '', prenom: '', typePiece: 'CIN',
       numeroPiece: '', telephone: '', pays: 'Maroc',
     };
     this.nouveauClientNomSignal.set(null);
@@ -480,14 +480,6 @@ export class EnvoiComponent implements OnInit {
         const nc = this.nouveauClient;
         if (!nc.nom?.trim()) { this.erreursForm['nom'] = true; hasError = true; }
         if (!nc.prenom?.trim()) { this.erreursForm['prenom'] = true; hasError = true; }
-        if (!nc.email?.trim()) { this.erreursForm['email'] = true; hasError = true; }
-        else if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(nc.email.trim())) {
-          this.erreursForm['email_format'] = true; hasError = true;
-        }
-        if (!nc.motDePasse?.trim()) { this.erreursForm['motDePasse'] = true; hasError = true; }
-        else if (!/^(?=.*[A-Z])(?=.*[0-9]).{8,}$/.test(nc.motDePasse)) {
-          this.erreursForm['motDePasse_strength'] = true; hasError = true;
-        }
         if (!nc.telephone?.trim()) {
           this.erreursForm['telephone'] = true;
           hasError = true;
@@ -589,8 +581,6 @@ export class EnvoiComponent implements OnInit {
         nouveauClient: {
           nom: nc.nom.trim(),
           prenom: nc.prenom.trim(),
-          email: nc.email.trim(),
-          motDePasse: nc.motDePasse,
           telephone: this.telephoneComplet(nc.telephone, nc.pays),
           pays: nc.pays,
         },
@@ -668,7 +658,7 @@ export class EnvoiComponent implements OnInit {
     this.clientsTrouves.set([]);
     this.searchQuery.set('');
     this.nouveauClient = {
-      nom: '', prenom: '', email: '', motDePasse: '', typePiece: 'CIN',
+      nom: '', prenom: '', typePiece: 'CIN',
       numeroPiece: '', telephone: '', pays: 'Maroc',
     };
     this.nouveauClientNomSignal.set(null);

@@ -52,7 +52,7 @@ public class TransfertController {
 
     @PostMapping("/avec-nouveau-client")
     public ResponseEntity<TransfertResponse> createAvecNouveauClient(
-            @RequestBody @Valid CreateTransfertAvecNouveauClientRequest request) {
+            @RequestBody CreateTransfertAvecNouveauClientRequest request) {
 
         return ResponseEntity.ok(
                 transfertService.creerTransfertAvecNouveauClient(request)
