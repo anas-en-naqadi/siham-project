@@ -473,11 +473,29 @@
               <button class="flex items-center gap-2 text-xs font-semibold text-white bg-[#1F2937] hover:bg-[#374151] border border-[#374151] px-4 py-2 rounded-lg transition-colors">
                 💬 {{ 'envoi.sms' | translate }}
               </button>
-              <button class="flex items-center gap-2 text-xs font-semibold text-white bg-[#1F2937] hover:bg-[#374151] border border-[#374151] px-4 py-2 rounded-lg transition-colors">
-                ✉️ {{ 'envoi.email' | translate }}
+              <button (click)="envoyerRecuParEmail()"
+                      [disabled]="envoiEmailEnCours()"
+                      class="flex items-center gap-2 text-xs font-semibold text-white bg-[#1F2937] hover:bg-[#374151] border border-[#374151] px-4 py-2 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                @if (envoiEmailEnCours()) {
+                  ⏳ Envoi...
+                } @else {
+                  ✉️ {{ 'envoi.email' | translate }}
+                }
               </button>
             </div>
           </div>
+
+          @if (messageEmail()) {
+            <div class="mt-4 rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-300">
+              {{ messageEmail() }}
+            </div>
+          }
+
+          @if (erreurEmail()) {
+            <div class="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+              {{ erreurEmail() }}
+            </div>
+          }
 
           <div class="h-px bg-[#1F2937] my-5"></div>
 
@@ -649,6 +667,7 @@
           </div>
         </div>
       </div>
+
 
     </div>
   </div>

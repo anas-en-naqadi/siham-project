@@ -13,6 +13,7 @@ import { CorridorResponse } from '../../../core/models/devise/corridor-response.
 import { FraisResult } from '../../../core/models/devise/frais-result.model';
 import { CreateTransfertRequest } from '../../../core/models/transfert/create-transfert-request.model';
 import { CreateTransfertAvecNouveauClientRequest } from '../../../core/models/transfert/create-transfert-avec-nouveau-client-request.model';
+import { SendTransfertReceiptEmailRequest } from '../../../core/models/transfert/send-transfert-receipt-email-request.model';
 import { TransfertResponse } from '../../../core/models/transfert/transfert-response.model';
 import { UserResponse } from '../../../core/models/user/user-response.model';
 import { PieceIdentiteResponse } from '../../../core/models/piece-identite/piece-identite-response.model';
@@ -214,6 +215,9 @@ export class EnvoiComponent implements OnInit {
   chargementEnvoi = signal<boolean>(false);
   erreurEnvoi     = signal<string | null>(null);
   codeCopie       = signal<boolean>(false);
+  envoiEmailEnCours = signal<boolean>(false);
+  messageEmail = signal<string | null>(null);
+  erreurEmail = signal<string | null>(null);
 
   // ─── Computed ─────────────────────────────────────────────────────────────
   expediteurNom = computed(() => {
@@ -614,6 +618,8 @@ export class EnvoiComponent implements OnInit {
         next: (transfert) => {
           this.transfertCree.set(transfert);
           this.chargementEnvoi.set(false);
+          this.messageEmail.set(null);
+          this.erreurEmail.set(null);
           this.etapeActive.set(4);
         },
         error: (err) => {
@@ -642,6 +648,8 @@ export class EnvoiComponent implements OnInit {
       next: (transfert) => {
         this.transfertCree.set(transfert);
         this.chargementEnvoi.set(false);
+        this.messageEmail.set(null);
+        this.erreurEmail.set(null);
         this.etapeActive.set(4);
       },
       error: (err) => {
@@ -658,6 +666,41 @@ export class EnvoiComponent implements OnInit {
       setTimeout(() => this.codeCopie.set(false), 2000);
     });
   }
+
+  envoyerRecuParEmail(): void {
+    const transfert = this.transfertCree();
+    if (!transfert?.codeRetrait) {
+      this.erreurEmail.set('Aucun reçu de transfert disponible.');
+      return;
+    }
+
+    const destinataireEmail = (this.clientSelectionne()?.email ?? this.nouveauClient.email ?? '').trim();
+    if (!destinataireEmail) {
+      this.erreurEmail.set("Aucune adresse email n'est disponible pour cet expéditeur.");
+      return;
+    }
+
+    const request: SendTransfertReceiptEmailRequest = {
+      codeRetrait: transfert.codeRetrait,
+      destinataireEmail,
+    };
+
+    this.envoiEmailEnCours.set(true);
+    this.erreurEmail.set(null);
+    this.messageEmail.set(null);
+
+    this.transfertService.envoyerRecuParEmail(request).subscribe({
+      next: () => {
+        this.messageEmail.set(`Reçu envoyé à ${destinataireEmail}`);
+        this.envoiEmailEnCours.set(false);
+      },
+      error: (err) => {
+        this.erreurEmail.set(this.messageErreur(err));
+        this.envoiEmailEnCours.set(false);
+      },
+    });
+  }
+
 
   nouveauTransfert(): void {
     this.etapeActive.set(1);
@@ -681,6 +724,8 @@ export class EnvoiComponent implements OnInit {
     this.fraisResult.set(null);
     this.transfertCree.set(null);
     this.erreurEnvoi.set(null);
+    this.messageEmail.set(null);
+    this.erreurEmail.set(null);
     if (this.corridors().length > 0) {
       this.corridorSelectionne.set(this.corridors()[0]);
     }
